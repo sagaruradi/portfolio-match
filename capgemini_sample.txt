@@ -1,0 +1,7 @@
+Capgemini | Junior Data Engineer
+Experience: 0–2 years
+Required skills: Python, SQL, PostgreSQL, Apache Airflow and REST APIs.
+Responsibilities:
+Build and maintain ETL pipelines that ingest data from REST APIs.
+Validate incoming records and load clean data into PostgreSQL.
+Monitor scheduled workflows and write tests for pipeline failures.

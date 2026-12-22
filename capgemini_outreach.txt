@@ -1,0 +1,13 @@
+Subject: Junior Data Engineer inquiry
+
+Dear Hiring Team,
+
+I am interested in building and maintaining ETL pipelines that ingest data from REST APIs and load clean data into PostgreSQL.
+
+In a fork of timur-rimsky's ETL pipeline I added API retries and a PostgreSQL upsert and wrote rollback tests.
+https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline
+
+Could we discuss how this work relates to your current priorities?
+
+Best regards,
+Sagar
