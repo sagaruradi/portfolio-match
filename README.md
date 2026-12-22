@@ -9,7 +9,7 @@
 
 Portfolio Match turns a job description into a personalized outreach email under 150 words. It searches a curated GitHub portfolio for relevant work and includes the candidate’s documented contributions and repository links. The applicant reviews the draft before sending it.
 
-**[Try the sample posting](capgemini_sample.txt) · [Read the generated email](capgemini_outreach.txt) · [Explore the portfolio](portfolio.csv)**
+**[Open live demo](https://sagaruradi-portfolio-match-app-iupeu2.streamlit.app/) · [Sample posting](capgemini_sample.txt) · [Generated email](capgemini_outreach.txt) · [Portfolio](portfolio.csv)**
 
 ## Live example
 
