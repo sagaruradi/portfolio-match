@@ -1,40 +1,93 @@
 # Portfolio Match
 
-Turn a job posting into a short, evidence-backed email. Designed for a student to demonstrate retrieval-augmented generation (RAG) in a technical interview.
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![LangChain](https://img.shields.io/badge/LangChain-1C3C3C?logo=langchain&logoColor=white)
+![Groq](https://img.shields.io/badge/Groq-F55036)
+![ChromaDB](https://img.shields.io/badge/ChromaDB-563C84)
+![MiniLM](https://img.shields.io/badge/Embeddings-MiniLM-226858)
 
-## Problem and objectives
+Portfolio Match turns a job description into a personalized outreach email under 150 words. It searches a curated GitHub portfolio for relevant work and includes the candidate’s documented contributions and repository links. The applicant reviews the draft before sending it.
 
-Applicants often reuse the same projects for every role. A language model can also mistake an employer's wish list for the applicant's skills. This app separates those sources, ranks relevant work from [Sagar's public portfolio](https://github.com/sagaruradi), and creates a draft for human review.
+**[Try the sample posting](capgemini_sample.txt) · [Read the generated email](capgemini_outreach.txt) · [Explore the portfolio](portfolio.csv)**
 
-## Features and architecture
+## Live example
 
-- Inspect the extracted role, skills, experience and responsibilities as JSON.
-- See up to two projects with cosine similarities and repository links.
-- Generate a draft below 150 words, including subject and signature. Copy from the code block or download plain text. Nothing is sent to an employer.
-- A weak match produces an interest-only inquiry without project claims.
+For a simulated Capgemini **Junior Data Engineer** opening, the app ranked [Sagar’s ETL fork](https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline) first with a cosine similarity of **0.738**. The draft credits the original pipeline author and highlights Sagar’s work on retries, PostgreSQL upserts and rollback tests.
+
+The screenshot shows a **65-word draft** from a live Groq run. Wording can vary across runs. The app never sends email.
+
+![Streamlit results showing the extracted role, matching ETL repository and outreach draft](docs/screenshots/results.png)
+
+<details>
+<summary>View the job description in Streamlit</summary>
+
+![Streamlit form filled with Sagar’s name and the sample Capgemini posting](docs/screenshots/posting.png)
+
+</details>
+
+<details>
+<summary>Read the 63-word email from the original live Groq test</summary>
+
+> **Subject: Junior Data Engineer inquiry**
+>
+> Dear Hiring Team,
+>
+> I am interested in building and maintaining ETL pipelines that ingest data from REST APIs and load clean data into PostgreSQL.
+>
+> In a fork of timur-rimsky's ETL pipeline I added API retries and a PostgreSQL upsert and wrote rollback tests.<br>
+> https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline
+>
+> Could we discuss how this work relates to your current priorities?
+>
+> Best regards,<br>
+> Sagar
+
+</details>
+
+## How it works
+
+A job listing describes what an employer wants. The portfolio records what the applicant has done. Portfolio Match uses retrieval-augmented generation (RAG) to keep those sources separate.
 
 ```mermaid
 flowchart TD
-  A[Reviewed GitHub snapshot] --> B[CSV via Pandas]
-  B --> C[Local MiniLM] --> D[(Persistent ChromaDB)]
-  E[Streamlit posting] --> F[Groq extraction via LangChain]
-  F --> G[Validated job JSON]
-  G --> H[MiniLM query] --> D
-  D --> I[Filter top two]
-  I --> J[Approved contribution sentences]
-  J --> K[Groq email drafting]
-  G --> K
-  N[Candidate name] --> K
-  K --> L[Python adds evidence and links and checks length]
-  I --> L
-  L --> M[Review and download]
+    A[Job description] --> B[Groq extracts requirements]
+    B --> C[Validate JSON and check excerpts]
+    D[Portfolio CSV] --> E[Local MiniLM embeddings]
+    E --> F[(ChromaDB)]
+    C --> G[Semantic search]
+    F --> G
+    G --> H[Up to two relevant projects]
+    C --> I[Groq drafts opening and closing]
+    H --> I
+    I --> J[Python adds approved evidence and links]
+    H --> J
+    J --> K[Review, copy or download]
 ```
 
-Python 3.12 runs Streamlit, Pandas and ChromaDB. Chroma uses the ONNX version of the Sentence Transformers all-MiniLM-L6-v2 model. LangChain's ChatGroq integration sends two chat requests. Pydantic validates JSON, python-dotenv reads configuration and Pytest exercises the pipeline.
+1. **Extract** — LangChain calls Groq for the role, required skills, experience and responsibilities. Pydantic checks the JSON structure. Python checks the extracted phrases against the posting.
+2. **Retrieve** — Pandas loads the portfolio. ChromaDB persists local MiniLM embeddings and updates changed records. Search uses the role, skills and responsibilities, retaining up to two projects with cosine similarity of at least 0.40.
+3. **Draft** — Groq receives the candidate’s name, job details and selected contribution summaries. Python inserts the exact project sentences and GitHub links and enforces the 149-word limit. When no project qualifies, the app drafts an inquiry without project evidence.
+
+## Portfolio evidence
+
+The [five-project CSV](portfolio.csv) comes from a one-time review of [Sagar’s public repositories](https://github.com/sagaruradi). The app makes no GitHub requests during generation.
+
+| Project | Evidence |
+|---|---|
+| [Bank customer churn](https://github.com/sagaruradi/Customer-Churn-Prediction/blob/main/churn_prediction_clean.ipynb) | Random Forest on BankChurners. The saved test output shows 95.61% accuracy and 0.78 recall for churners. |
+| [ECG classification](https://github.com/sagaruradi/ecg-arrhythmia-classification/blob/main/results/metrics.json) | Educational 1D CNN experiment with 0.8381 weighted F1 on two held-out recordings. |
+| [Occupancy analytics](https://github.com/sagaruradi/YOLO-People-Tracking-Occupancy-Analytics/blob/main/src/main.py) | YOLO11 and ByteTrack count directional crossings in video. |
+| [Employee directory](https://github.com/sagaruradi/employee-management-system/blob/main/src/main/java/com/example/employees/EmployeeDao.java) | Java and JDBC support MySQL record updates and department searches. |
+| [ETL fork](https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline/commits/main/) | [Upstream](https://github.com/timur-rimsky/api-airflow-postgres-etl-pipeline) supplied the pipeline and Airflow DAG. Sagar added [retries](https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline/commit/0c67489), an [upsert](https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline/commit/63ecf15) and [failure tests](https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline/commit/d2d580c). |
+
+Metrics come from saved evaluation results. The portfolio review did not rerun training.
 
 ## Run locally
 
-Install Python 3.12 and run these commands in PowerShell.
+**Using your own profile?** Replace the sample rows in `portfolio.csv`, including the first-person `contribution` text and repository links. Changing the name in Streamlit only changes the candidate name used for drafting and signing.
+
+Install Git and Python 3.12, then run these commands in PowerShell.
 
 ```powershell
 git clone https://github.com/sagaruradi/portfolio-match.git
@@ -44,7 +97,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-If using uv instead, run `uv venv --python 3.12 .venv` and `uv pip install -r requirements.txt`. On macOS/Linux use `python3.12 -m venv .venv` and replace the Windows executable path with `.venv/bin/python`.
+If using uv instead, run `uv venv --python 3.12 .venv` and `uv pip install -r requirements.txt`. On macOS/Linux use `python3.12 -m venv .venv` and replace the Windows executable path with `.venv/bin/python`. Use `cp .env.example .env` in place of `Copy-Item` on those systems.
 
 1. Create a [Groq key](https://console.groq.com/keys). Run `Copy-Item .env.example .env` once if you do not already have a .env file. Set `GROQ_API_KEY` in that local file. Keep the key private.
 2. Set `GROQ_MODEL=llama-3.3-70b-versatile` for eligible enterprise accounts. Groq [ended free and developer access to these Llama models on August 16, 2026](https://console.groq.com/docs/deprecations). The example selects `openai/gpt-oss-20b` for students. With no model variable the code selects Llama. Check [current model access](https://console.groq.com/docs/models) and restart after changes.
@@ -57,62 +110,17 @@ If using uv instead, run `uv venv --python 3.12 .venv` and `uv pip install -r re
 
 Open [localhost](http://localhost:8501), enter your name, paste the posting and submit. The first index build needs internet for the approximately 79 MiB model download and write access to your home cache. Later searches run locally. Groq receives the posting, candidate name, extracted information and selected contribution text. Use only information suitable for external processing.
 
-## Example
-
-See the [simulated Capgemini posting](capgemini_sample.txt) and [63-word draft](capgemini_outreach.txt) from a separate live Groq test through the Streamlit form. The ETL fork ranked first with a cosine similarity of 0.738. No email was sent.
-
-Input for Sam
-
-> Data Engineer with Python, SQL, Airflow and PostgreSQL. Build ETL pipelines from REST APIs.
-
-Example validated response
-
-```json
-{
-  "role": "Data Engineer",
-  "skills": ["Python", "SQL", "Airflow", "PostgreSQL"],
-  "experience": "",
-  "responsibilities": ["Build ETL pipelines from REST APIs"]
-}
-```
-
-The local search ranked the ETL fork first. Example draft from the mocked test
-
-```text
-Subject: Data Engineer inquiry
-
-Dear Hiring Team,
-
-I am interested in building reliable ETL pipelines for your team.
-
-In a fork of timur-rimsky's ETL pipeline I added API retries and a PostgreSQL upsert and wrote rollback tests.
-https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline
-
-Could we discuss your data engineering needs this week?
-
-Best regards,
-Sam
-```
-
-## Portfolio provenance
-
-One-time review on 18 December 2026. Read each repository README alongside the implementation. The CSV is the knowledge base. Edit it and rerun `portfolio.py` to refresh the index. No GitHub client or token is needed. The first-person contribution column is approved text for this profile only. Replace it and the dataset before using another person's name.
-
-| Repository evidence | What was checked |
-|---|---|
-| [Churn notebook](https://github.com/sagaruradi/Customer-Churn-Prediction/blob/main/churn_prediction_clean.ipynb) and [app](https://github.com/sagaruradi/Customer-Churn-Prediction/blob/main/app.py) | BankChurners, 80/20 stratified split. Saved confusion matrix gives (1685 + 252) / 2026 = 95.61% accuracy. Class 1 recall is only 0.78. |
-| [ECG network](https://github.com/sagaruradi/ecg-arrhythmia-classification/blob/main/src/model.py) and [metrics](https://github.com/sagaruradi/ecg-arrhythmia-classification/blob/main/results/metrics.json) | Educational experiment on two test recordings. Weighted F1 is 0.8381. Results do not establish clinical performance. |
-| [Tracking implementation](https://github.com/sagaruradi/YOLO-People-Tracking-Occupancy-Analytics/blob/main/src/main.py) | Detection, tracking and occupancy logic. No verified tracking benchmark included. |
-| [Java DAO](https://github.com/sagaruradi/employee-management-system/blob/main/src/main/java/com/example/employees/EmployeeDao.java) and [integration tests](https://github.com/sagaruradi/employee-management-system/blob/main/src/test/java/com/example/employees/EmployeeDaoTest.java) | Included for JDBC database operations and integration testing beyond simple menu practice. |
-| [ETL fork history](https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline/commits/main/) | [Upstream](https://github.com/timur-rimsky/api-airflow-postgres-etl-pipeline) supplied the pipeline, validation and Airflow DAG. Sagar's commits include [retries](https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline/commit/0c67489), [upsert](https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline/commit/63ecf15) and [failure tests](https://github.com/sagaruradi/api-airflow-postgres-etl-pipeline/commit/d2d580c). |
-
-The other four selected repositories are non-forks according to GitHub. This flag alone cannot establish sole authorship. The other public forks Finman, StoreFlow and first-contributions were excluded. The review also omitted small exercises, a second ECG repository and unverified CLV and log analyzer projects. Metrics are saved results checked against repository artifacts. No model was retrained. Empty metric fields indicate no verified model result or an inapplicable metric.
-
 ## Verification
 
-Run `.\.venv\Scripts\python.exe -m pytest -q -rs`. Tests use real local MiniLM and Chroma, so populate the cache first. The live test automatically makes two Groq requests with a sample posting when a key is configured. It can consume quota. Use `-k "not live_groq"` to exclude it.
+**26 tests passed in 17.94 seconds** on Windows with Python 3.12, including the live Groq test. A separate browser run verified the Streamlit form, project match and rendered email shown above.
 
-Windows Python 3.12.15 verification yielded 25 passed and one skipped for missing credentials. `uv pip check` reported 114 compatible packages. The tokenizer pin is intentional. Version 1.0.0 removed an API used by this Chroma encoder.
+The [test suite](test_outreach.py) covers input validation, malformed responses, provider errors, duplicate prevention, semantic ranking, unrelated jobs and the Streamlit workflow. It uses real local embeddings and a mix of mocked and live Groq calls.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q -rs
+```
+
+The live test skips automatically without a key. With a key it consumes API quota. Add `-k "not live_groq"` to exclude it. Run `portfolio.py` first to cache the embedding model.
 
 ## Limitations and improvements
 
